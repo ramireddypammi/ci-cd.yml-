@@ -1,0 +1,39 @@
+name: CI/CD Pipeline for EKS App
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  AWS_REGION: us-east-1
+  CLUSTER_NAME: my-eks-cluster
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v3
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up kubectl
+        run: |
+          aws eks update-kubeconfig --name $CLUSTER_NAME --region $AWS_REGION
+
+      - name: Build Docker image
+        run: |
+          docker build -t my-eks-app:latest ./app
+
+      - name: Tag and push to ECR
+        run: |
+          aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin <your_account_id>.dkr.ecr.$AWS_REGION.amazonaws.com
+          docker tag my-eks-app:latest <your_account_id>.dkr.ecr.$AWS_REGION.amazonaws.com/my-eks-app:latest
+          docker push <your_account_id>.dkr.ecr.$AWS_REGION.amazonaws.com/my-eks-app:latest
